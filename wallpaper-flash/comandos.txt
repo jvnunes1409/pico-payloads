@@ -1,41 +1,46 @@
 WALLFLASH PRANK - comandos de referencia (Windows / PowerShell)
 ================================================================
-A cada 2 min: minimiza tudo, troca o papel de parede por 5s pra uma imagem
-sorteada, restaura o original e devolve as janelas. Sem flash (wrapper VBS).
+A cada 120 min, com 50% de chance: mostra a area de trabalho (Win+D nativo),
+troca o papel de parede por 3s pra uma imagem sorteada, restaura o original
+(de orig.txt) e devolve as janelas. Sem flash (wrapper VBS).
 As imagens ficam em %APPDATA%\wpflash\ (voce coloca as suas).
 
-INSTALAR (cria a pasta, copia as imagens DO PROPRIO PICO, grava o script e agenda):
------------------------------------------------------------------------------------
-As imagens devem estar em CIRCUITPY\imgs\ (no drive do Pico).
-----------------------------------------------------------------------
+IMPORTANTE: antes de instalar, deixe o wallpaper no ESTADO NORMAL - o instalador
+grava o wallpaper atual em orig.txt e e pra ele que o script restaura depois.
+
+INSTALAR (grava orig.txt, copia imagens do Pico, grava o script e agenda):
+--------------------------------------------------------------------------
+As imagens podem vir de CIRCUITPY\imgs\ (no drive do Pico) ou da pasta na mao.
+--------------------------------------------------------------------------
 $dir="$env:APPDATA\wpflash"; New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $ps1="$dir\wpflash.ps1"; $vbs="$dir\wpflash.vbs"
+(Get-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallPaper).WallPaper | Set-Content "$dir\orig.txt"
 $src=(Get-Volume -FileSystemLabel CIRCUITPY).DriveLetter; if($src){ Copy-Item "$($src):\imgs\*" $dir -Force }
 @'
 Add-Type @"
+using System;
 using System.Runtime.InteropServices;
-public class WP { [DllImport("user32.dll",CharSet=CharSet.Auto)] public static extern int SystemParametersInfo(int a,int b,string c,int d); }
+public class WP {
+  [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern int SystemParametersInfo(int a,int b,string c,int d);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
+}
 "@
-$key='HKCU:\Control Panel\Desktop'
-$orig=(Get-ItemProperty $key -Name WallPaper).WallPaper
+function Show-Desktop { [WP]::keybd_event(0x5B,0,0,[IntPtr]::Zero); [WP]::keybd_event(0x44,0,0,[IntPtr]::Zero); [WP]::keybd_event(0x44,0,2,[IntPtr]::Zero); [WP]::keybd_event(0x5B,0,2,[IntPtr]::Zero) }
+if ((Get-Random -Minimum 1 -Maximum 3) -eq 1) {
+$orig=(Get-Content "$env:APPDATA\wpflash\orig.txt" -Raw -ErrorAction SilentlyContinue); if($orig){$orig=$orig.Trim()}; if(-not $orig){$orig=(Get-ItemProperty "HKCU:\Control Panel\Desktop" -Name WallPaper).WallPaper}
 $imgs=Get-ChildItem "$env:APPDATA\wpflash\*" -Include *.jpg,*.jpeg,*.png,*.bmp
-if($imgs){ $pick=($imgs|Get-Random).FullName; $s=New-Object -ComObject Shell.Application; $s.MinimizeAll(); [WP]::SystemParametersInfo(0x0014,0,$pick,0x03); Start-Sleep -Seconds 5; [WP]::SystemParametersInfo(0x0014,0,$orig,0x03); $s.UndoMinimizeALL() }
+if($imgs){ $pick=($imgs|Get-Random).FullName; Show-Desktop; Start-Sleep -Milliseconds 300; [WP]::SystemParametersInfo(0x0014,0,$pick,0x03); Start-Sleep -Seconds 3; [WP]::SystemParametersInfo(0x0014,0,$orig,0x03); Show-Desktop }
+}
 '@ | Set-Content $ps1
 Set-Content $vbs ('CreateObject("WScript.Shell").Run "powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File ""' + $ps1 + '""", 0, False')
 $a=New-ScheduledTaskAction -Execute "wscript.exe" -Argument ('"' + $vbs + '"')
-$t=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)
+$t=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 120)
 Register-ScheduledTask -TaskName "WallFlash" -Action $a -Trigger $t -Force
-
-(as imagens vem de CIRCUITPY\imgs\ automaticamente; ou copie na mao depois)
-
-ALTERNATIVA - baixar de uma URL em vez de usar o Pico:
-   Invoke-WebRequest "https://SEU_LINK/img1.jpg" -OutFile "$env:APPDATA\wpflash\img1.jpg"
 
 TESTAR / CONFERIR:
 ------------------
-powershell -File "$env:APPDATA\wpflash\wpflash.ps1"   # roda o miolo uma vez (dispara sempre)
-schtasks /run /tn "WallFlash"                          # forca uma execucao
-schtasks /query /tn "WallFlash"                        # confirma que existe
+schtasks /run /tn "WallFlash"       # forca uma execucao (tem o sorteio de 50%)
+schtasks /query /tn "WallFlash"     # confirma que existe
 
 REMOVER (antidoto):
 -------------------
@@ -44,13 +49,12 @@ Remove-Item "$env:APPDATA\wpflash" -Recurse -Force
 
 NOTAS:
 ------
-- Restaura lendo o caminho do papel de parede atual do registro antes de trocar.
-  Funciona quando o original e um arquivo de imagem; se a pessoa usa slideshow
-  ou cor solida, a restauracao pode nao ficar 100% - testar no alvo.
-- Intervalo: -RepetitionInterval (New-TimeSpan -Minutes 2). Mude o 2 pro que quiser.
-  Pra deixar imprevisivel, da pra por de volta um sorteio no wpflash.ps1: envolva
-  o corpo em 'if((Get-Random -Minimum 1 -Maximum N) -eq 1){ ... }'.
-- As imagens viajam no proprio Pico (drive CIRCUITPY\imgs\) e sao copiadas pela
-  linha do Get-Volume/Copy-Item no instalador. Alternativas: copiar na mao, baixar
-  de URL (Invoke-WebRequest), ou servir via WiFi do Pico (a fazer).
-- Get-Volume acha o Pico pelo rotulo "CIRCUITPY". Se voce renomear o drive, ajuste.
+- Intervalo: -RepetitionInterval (New-TimeSpan -Minutes 120). Chance: 50%
+  (Get-Random 1..2, dispara quando = 1). Duracao da troca: Start-Sleep -Seconds 3.
+- Minimizar/restaurar via Win+D nativo (keybd_event) - transicao limpa, sem o
+  glitch de foco/repaint que o EnumWindows/ShowWindow ou o Shell.MinimizeAll davam.
+  Obs: Win+D e toggle; se clicar numa janela durante os 3s, o 2o Win+D pode
+  minimizar em vez de restaurar (raro numa pegadinha curta).
+- orig.txt guarda o wallpaper original UMA vez (na instalacao). Se reinstalar,
+  deixe o wallpaper normal na tela antes.
+- Get-Volume acha o Pico pelo rotulo "CIRCUITPY". Se renomear o drive, ajuste.
