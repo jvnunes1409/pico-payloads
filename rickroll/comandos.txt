@@ -1,0 +1,32 @@
+RICKROLL PRANK - comandos de referencia (Windows / PowerShell)
+================================================================
+
+INSTALAR (Register-ScheduledTask - evita o bug de aspas do schtasks nativo):
+----------------------------------------------------------------------------
+$p="$env:APPDATA\rr.ps1"
+Set-Content $p 'if ((Get-Random -Minimum 1 -Maximum 5) -eq 1){$w=New-Object -ComObject WScript.Shell;1..50|%{$w.SendKeys([char]175)};Start-Process "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}'
+$a=New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$p`""
+$t=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15)
+Register-ScheduledTask -TaskName "RickRollPrank" -Action $a -Trigger $t -Force
+
+
+TESTAR / CONFERIR:
+------------------
+schtasks /run /tn "RickRollPrank"        # forca uma execucao (pode nao abrir, e 25%)
+powershell -File "$env:APPDATA\rr.ps1"   # roda o miolo direto
+schtasks /query /tn "RickRollPrank"      # confirma que existe
+
+
+REMOVER (antidoto):
+-------------------
+schtasks /delete /tn "RickRollPrank" /f
+Remove-Item "$env:APPDATA\rr.ps1"
+
+
+NOTAS:
+------
+- Agendado a cada 15 min (/sc minute /mo 15).
+- Chance: 1 em 4 por execucao (Get-Random 1..4, abre quando = 1) -> ~1x/hora na media.
+- Volume: SendKeys VK_VOLUME_UP x50 = maximo. Precisa da sessao desbloqueada.
+- Set-Content usa aspas SIMPLES de proposito: o conteudo e gravado literal.
+- Desativar em vez de excluir: schtasks /change /tn "RickRollPrank" /disable

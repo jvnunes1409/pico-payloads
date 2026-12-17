@@ -1,0 +1,10 @@
+# imagens de teste do wallpaper-flash (coloque as suas em imgs/ no Pico)
+imgs/
+*.jpg
+*.jpeg
+*.png
+*.bmp
+
+# lixo de SO
+Thumbs.db
+.DS_Store
