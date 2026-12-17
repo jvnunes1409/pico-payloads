@@ -20,7 +20,7 @@ linhas = [
     '$v="$env:APPDATA\\rr.vbs"',
     'Set-Content $p \'if ((Get-Random -Minimum 1 -Maximum 5) -eq 1){$w=New-Object -ComObject WScript.Shell;1..50|%{$w.SendKeys([char]175)};Start-Process "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}\'',
     'Set-Content $v (\'CreateObject("WScript.Shell").Run "powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File ""\' + $p + \'""", 0, False\')',
-    '$a=New-ScheduledTaskAction -Execute "wscript.exe" -Argument \'"\' + $v + \'"\'',
+    '$a=New-ScheduledTaskAction -Execute "wscript.exe" -Argument (\'"\' + $v + \'"\')',
     '$t=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15)',
     'Register-ScheduledTask -TaskName "RickRollPrank" -Action $a -Trigger $t -Force',
 ]
